@@ -4,6 +4,7 @@ import { Editor } from "@tinymce/tinymce-react";
 import authHeaders from "../utils/authHeaders";
 import notify from "../utils/notify";
 import errorMessage from "../utils/errorMessage";
+import { dateToEndsAt, endsAtToDate } from "../utils/showDate";
 import PanelHeader from "./UI/PanelHeader";
 import LoadingRows from "./UI/LoadingRows";
 import EmptyState from "./UI/EmptyState";
@@ -25,9 +26,10 @@ interface ShowcaseItem {
   duration: string;
   description: string;
   image: string;
+  endsAt?: string | null;
 }
 
-type ShowcaseForm = Omit<ShowcaseItem, "id">;
+type ShowcaseForm = Omit<ShowcaseItem, "id" | "endsAt"> & { lastDate: string };
 
 interface AdminDashboardProps {
   API: string;
@@ -41,6 +43,7 @@ const EMPTY_SHOW: ShowcaseForm = {
   duration: "",
   description: "",
   image: "",
+  lastDate: "",
 };
 
 export default function ShowcasePanel({ API }: AdminDashboardProps) {
@@ -112,6 +115,7 @@ export default function ShowcasePanel({ API }: AdminDashboardProps) {
       duration: item.duration ?? "",
       description: item.description ?? "",
       image: item.image ?? "",
+      lastDate: endsAtToDate(item.endsAt),
     });
     setImageMode("url");
     setDrawerOpen(true);
@@ -124,10 +128,11 @@ export default function ShowcasePanel({ API }: AdminDashboardProps) {
       const token = await getToken();
       const url = editTarget ? `${API}/showcase/${editTarget.id}` : `${API}/showcase`;
       const method = editTarget ? "PUT" : "POST";
+      const { lastDate, ...show } = form;
       const r = await fetch(url, {
         method,
         headers: authHeaders(token!),
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...show, endsAt: dateToEndsAt(lastDate) }),
       });
       if (!r.ok) throw new Error((await r.json()).error ?? "Error del servidor");
       notify(editTarget ? "Obra actualizada" : "Obra publicada en cartelera");
@@ -283,6 +288,20 @@ export default function ShowcasePanel({ API }: AdminDashboardProps) {
               required
               autoComplete="off"
             />
+          </Field>
+
+          <Field label="Última función *">
+            <input
+              type="date"
+              aria-label="Última función"
+              className={`${inputCls} [color-scheme:dark]`}
+              value={form.lastDate}
+              onChange={(e) => f("lastDate", e.target.value)}
+              required
+            />
+            <p className="mt-1.5 text-xs text-slate-500">
+              Ordena la cartelera y no se muestra en el sitio. La obra se quita 30 días después.
+            </p>
           </Field>
 
           <Field label="Imagen de portada *">

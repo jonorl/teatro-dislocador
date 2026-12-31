@@ -13,8 +13,25 @@ jest.mock("../src/db/client", () => ({
 
 const db = prisma as any;
 
+describe("showcaseQueries.getAll", () => {
+  it("lists undated shows, then upcoming ones soonest first, then past ones most recent first", async () => {
+    const show = (id: string, endsAt: string | null) => ({ id, endsAt: endsAt && new Date(endsAt) });
+    db.showcase.findMany.mockResolvedValue([
+      show("past-old", "2026-12-06T02:59:59Z"),
+      show("march", "2027-03-06T02:59:59Z"),
+      show("undated", null),
+      show("past-recent", "2026-12-21T02:59:59Z"),
+      show("january", "2027-01-23T02:59:59Z"),
+    ]);
+
+    const shows = await showcaseQueries.getAll(new Date("2026-12-31T12:00:00Z"));
+
+    expect(shows.map((s) => s.id)).toEqual(["undated", "january", "march", "past-recent", "past-old"]);
+  });
+});
+
 describe("showcaseQueries.deleteExpired", () => {
-  it("removes Instagram shows a month after they end and undated shows a month after their last edit", async () => {
+  it("removes dated shows a month after they end and undated shows a month after their last edit", async () => {
     db.showcase.findMany.mockResolvedValue([{ id: "a", title: "Hamlet" }, { id: "b", title: "Yerma" }]);
     const now = new Date("2026-10-31T12:00:00Z");
     const monthAgo = new Date("2026-10-01T12:00:00Z");
@@ -24,7 +41,7 @@ describe("showcaseQueries.deleteExpired", () => {
     expect(db.showcase.findMany).toHaveBeenCalledWith({
       where: {
         OR: [
-          { instagramId: { not: null }, endsAt: { lt: monthAgo } },
+          { endsAt: { lt: monthAgo } },
           { endsAt: null, updatedAt: { lt: monthAgo } },
         ],
       },

@@ -44,9 +44,20 @@ export interface ShowcaseData {
   endsAt?: Date;
 }
 
+// What visitors can still attend comes first, soonest at the top; past shows follow, most recent first.
+// Undated shows lead so they aren't buried, since nothing says whether they are over.
+const byRelevance = (now: Date) => (a: { endsAt: Date | null }, b: { endsAt: Date | null }) => {
+  const rank = (endsAt: Date | null) => (!endsAt ? 0 : endsAt >= now ? 1 : 2);
+  const difference = rank(a.endsAt) - rank(b.endsAt);
+  if (difference || !a.endsAt || !b.endsAt) return difference;
+  const soonestFirst = a.endsAt.getTime() - b.endsAt.getTime();
+  return a.endsAt >= now ? soonestFirst : -soonestFirst;
+};
+
 export const showcaseQueries = {
-  getAll: () => 
-    prisma.showcase.findMany({ orderBy: { createdAt: "desc" } }),
+  // Sorting is stable, so the query's order settles ties.
+  getAll: async (now = new Date()) =>
+    (await prisma.showcase.findMany({ orderBy: { createdAt: "desc" } })).sort(byRelevance(now)),
 
   create: (data: ShowcaseData) => 
     prisma.showcase.create({ data }),
@@ -57,13 +68,13 @@ export const showcaseQueries = {
   delete: (id: string) => 
     prisma.showcase.delete({ where: { id } }),
 
-  // Shows stay listed for a month after they happen. Instagram shows carry a real end date; shows without one
-  // (CMS entries, undated posts) have free-text dates the server can't parse, so the month counts from their last edit.
+  // Shows stay listed for a month after they happen. Shows without an end date
+  // (undated posts, older CMS entries) only have free text the server can't parse, so the month counts from their last edit.
   deleteExpired: async (now: Date) => {
     const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const where = {
       OR: [
-        { instagramId: { not: null }, endsAt: { lt: monthAgo } },
+        { endsAt: { lt: monthAgo } },
         { endsAt: null, updatedAt: { lt: monthAgo } },
       ],
     };

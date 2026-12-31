@@ -1,5 +1,5 @@
 import { jest, describe, it, expect, beforeEach } from "@jest/globals";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ShowcasePanel from "./ShowcasePanel";
 import notify from "../utils/notify";
@@ -32,7 +32,7 @@ const SHOWS = [
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-02T00:00:00.000Z",
   },
-  { id: "s2", title: "Yerma", author: "Lorca", director: "Ramiro", dates: "Sábado 20hs", duration: "80 min", description: "", image: "https://x/yerma.jpg" },
+  { id: "s2", title: "Yerma", author: "Lorca", director: "Ramiro", dates: "Sábado 20hs", duration: "80 min", description: "", image: "https://x/yerma.jpg", endsAt: "2026-11-08T02:59:59.000Z" },
 ];
 
 const fetchMock = jest.fn<typeof fetch>();
@@ -72,6 +72,7 @@ describe("ShowcasePanel", () => {
     await user.click(screen.getByRole("button", { name: "Nuevo" }));
     await user.type(field("Título *"), "Bodas de sangre");
     await user.type(field("Fechas / Funciones *"), "Domingo 19hs");
+    fireEvent.change(screen.getByLabelText("Última función"), { target: { value: "2027-01-22" } });
     await user.type(screen.getByPlaceholderText("https://..."), "https://x/bodas.jpg");
     await user.type(screen.getByLabelText("Sinopsis"), "Drama rural");
     await user.click(screen.getByRole("button", { name: "Publicar en cartelera" }));
@@ -88,6 +89,7 @@ describe("ShowcasePanel", () => {
       duration: "",
       description: "Drama rural",
       image: "https://x/bodas.jpg",
+      endsAt: "2027-01-22T23:59:59-03:00",
     });
   });
 
@@ -99,6 +101,7 @@ describe("ShowcasePanel", () => {
     await user.click(screen.getAllByTitle("Editar")[0]);
     // null from the API becomes an empty input rather than an uncontrolled one.
     expect(field("Director")).toHaveValue("");
+    expect(screen.getByLabelText("Última función")).toHaveValue("2026-10-31");
     await user.type(field("Director"), "Ramiro");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
@@ -113,6 +116,7 @@ describe("ShowcasePanel", () => {
       duration: "",
       description: "<p>Tragedia</p>",
       image: "https://x/hamlet.jpg",
+      endsAt: "2026-10-31T23:59:59-03:00",
     });
   });
 

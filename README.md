@@ -97,7 +97,7 @@ Each app has its own `package.json`; there is no root workspace.
 ### Admin dashboard (`/admin`)
 
 - Sign-in through Clerk with Google only. The API then checks the signed-in email against an allowlist in [`server/src/middleware/auth.ts`](server/src/middleware/auth.ts); add a new administrator there.
-- Create, edit and delete shows and classes, with a rich-text editor (TinyMCE) for descriptions.
+- Create, edit and delete shows and classes, with a rich-text editor (TinyMCE) for descriptions. A show's "Última función" date sets its `endsAt`, which orders the listing (upcoming first, soonest at the top, then past shows) and decides when it expires.
 - Gallery management, including uploading up to 12 images at once.
 - The same security headers as the public site, in [`admin/public/_headers`](admin/public/_headers), with Clerk and TinyMCE added to the allowed sources.
 
@@ -126,7 +126,7 @@ The theatre announces everything on Instagram, so an n8n workflow keeps the show
 
 **Daily (04:00, Argentina time)**
 
-- `POST /api/instagram/expire-shows` removes Instagram shows 30 days after the show (`endsAt`), and any show without an end date that hasn't been edited for 30 days. Re-saving an undated show in the admin keeps it up for another 30 days.
+- `POST /api/instagram/expire-shows` removes shows 30 days after their last performance (`endsAt`), and any show without an end date that hasn't been edited for 30 days.
 - `POST /api/maintenance/cleanup-uploads` deletes files in the uploads folder that no show, class or gallery entry references, once they are older than 7 days (the admin uploads an image before the entry is saved).
 - A Cloudflare Pages deploy hook rebuilds the site so the static snapshot stays current.
 
